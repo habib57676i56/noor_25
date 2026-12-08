@@ -1,0 +1,1847 @@
+package com.example.ui.screens
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.FastRewind
+import androidx.compose.material.icons.rounded.FolderZip
+import androidx.compose.material.icons.rounded.FormatListBulleted
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MicOff
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.ZoomIn
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import com.example.ui.components.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.audio.AudioPlaybackState
+import com.example.data.local.catalog.MadinahMushafPageCatalog
+import com.example.data.local.catalog.SurahCatalog
+import com.example.data.quran.AyahLinguisticAnalysis
+import com.example.data.quran.AyahPageRegion
+import com.example.data.quran.MushafCoordinateRepository
+import com.example.data.quran.MushafCoordinateTransform
+import com.example.data.quran.MushafDownloadProgress
+import com.example.data.quran.MushafHighlightStyle
+import com.example.data.quran.MushafPageImageManager
+import com.example.data.quran.MushafPageLayout
+import com.example.data.quran.MushafPageLoadResult
+import com.example.data.quran.QuranLinguisticRepository
+import com.example.domain.model.AudioRepeatMode
+import com.example.domain.model.QuranDisplayMode
+import com.example.domain.model.QuranVerse
+import com.example.ui.i18n.L10n
+import com.example.ui.i18n.LocalAppLanguage
+import com.example.ui.theme.AmiriFontFamily
+import com.example.ui.theme.EmeraldDeep
+import com.example.ui.theme.EmeraldPrimary
+import com.example.ui.theme.GoldBright
+import com.example.ui.theme.GoldPrimary
+import com.example.ui.theme.IvoryInk
+import com.example.ui.theme.SemanticSuccess
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+// Warm eye-comfort yellowish cream parchment matching the Madinah Mushaf reading screenshots
+private val MushafPaperBg = Color(0xFFFAF0CA)
+private val MushafNightPaper = Color(0xFF0A1411)
+private val MushafOverlayBarBg = Color(0xF21D1E22)
+
+// Soft yellowish cream tint for daytime width_1024 PNGs: maps pure white (255,255,255) -> #FAF0CA while keeping ink crisp black
+private val MushafWarmPaperColorFilter = ColorFilter.colorMatrix(
+    ColorMatrix(
+        floatArrayOf(
+            0.980f, 0f, 0f, 0f, 0f,
+            0f, 0.941f, 0f, 0f, 0f,
+            0f, 0f, 0.792f, 0f, 0f,
+            0f, 0f, 0f, 1f, 0f
+        )
+    )
+)
+
+// Gentle inverted-sepia matrix for reading printed Mushaf page images comfortably at night
+private val MushafNightColorFilter = ColorFilter.colorMatrix(
+    ColorMatrix(
+        floatArrayOf(
+            -0.88f, 0f, 0f, 0f, 238f,
+            0f, -0.88f, 0f, 0f, 235f,
+            0f, 0f, -0.85f, 0f, 224f,
+            0f, 0f, 0f, 1f, 0f
+        )
+    )
+)
+
+/**
+ * Interactive 604-Page Madinah Mushaf Page-Image Reader.
+ *
+ * Key engineering guarantees:
+ * - Authentic untouched printed Madinah Mushaf page images without redundant outer frames/borders.
+ * - Touch-anywhere vertical scrolling & horizontal page swiping (pinch-zoom only consumes 2-finger
+ *   or zoomed-pan gestures, never blocking single-finger drags at 1.0x zoom).
+ * - Clean gesture separation:
+ *     * Single tap on an **empty area** -> toggles Clean Full-Screen Mushaf Mode (or dismisses open menu).
+ *     * Single tap or long press on an **Ayah** -> accurately selects & highlights that exact Ayah
+ *       with a clean translucent fill and opens the non-overlapping RTL contextual toolbar.
+ *     * Vertical drag / horizontal swipe -> scrolls or turns page without accidental Ayah selection.
+ * - Auto-downloads `ayahinfo_1024.db` once silently in the background when online for pixel-exact
+ *   604-page glyph coordinates synced to `width_1024` Madinah PNGs.
+ * - Independent live audio highlight tracking that NEVER interrupts or restarts Sheikh audio.
+ */
+@Composable
+fun MadinahMushafReaderView(
+    imageManager: MushafPageImageManager,
+    coordinateRepository: MushafCoordinateRepository,
+    linguisticRepository: QuranLinguisticRepository,
+    initialPage: Int,
+    activeSyncedPage: Int?,
+    activeSyncedVerse: QuranVerse?,
+    activeRecitedAyah: Pair<Int, Int>?,
+    activeWordPosition: Int?,
+    hasVerifiedWordTiming: Boolean,
+    isAudioPlaying: Boolean,
+    isNightTheme: Boolean,
+    audioState: AudioPlaybackState = AudioPlaybackState(),
+    selectedReciterName: String = "",
+    isOverlayVisible: Boolean = false,
+    onToggleOverlay: () -> Unit = {},
+    onBack: () -> Unit = {},
+    onOpenSurahIndex: (() -> Unit)? = null,
+    onSwitchDisplayMode: (QuranDisplayMode) -> Unit = {},
+    onStopAudio: () -> Unit = {},
+    onPreviousAudio: () -> Unit = {},
+    onNextAudio: () -> Unit = {},
+    onCycleRepeat: () -> Unit = {},
+    onCycleSpeed: () -> Unit = {},
+    onSelectSpeed: (Float) -> Unit = { _ -> onCycleSpeed() },
+    onOpenReciterPicker: () -> Unit = {},
+    isLiveMicActive: Boolean = false,
+    onToggleLiveMic: () -> Unit = {},
+    savedLastReadPage: Int = 1,
+    onJumpToLastReadPage: () -> Unit = {},
+    jumpToPageRequest: Pair<Int, Int>? = null,
+    highlightStyle: MushafHighlightStyle,
+    bookmarkedKeys: Set<Pair<Int, Int>>,
+    loadPageVerses: suspend (Int) -> List<QuranVerse>,
+    onPageChanged: (pageNumber: Int, primarySurah: Int, isUserNavigation: Boolean) -> Unit,
+    onToggleAudio: () -> Unit,
+    onUpdateHighlightStyle: (MushafHighlightStyle) -> Unit,
+    onReadFromAyah: (surahNumber: Int, ayahNumber: Int) -> Unit,
+    onPlaySingleAyah: (surahNumber: Int, ayahNumber: Int, pageNumber: Int) -> Unit,
+    onRepeatAyahRange: (surahNumber: Int, fromAyah: Int, toAyah: Int) -> Unit,
+    onToggleBookmarkAyah: (surahNumber: Int, ayahNumber: Int, textUthmani: String) -> Unit,
+    onAddToMemorization: (surahNumber: Int, ayahNumber: Int) -> Unit,
+    onOpenInMemorization: (surahNumber: Int, ayahNumber: Int) -> Unit,
+    onStatusBanner: (String) -> Unit,
+    onSwitchToTextMushaf: () -> Unit,
+    isSurahAudioCachedOffline: (Int) -> Boolean = { false },
+    isDownloadingSurahAudio: (Int) -> Boolean = { false },
+    onDownloadSurahAudio: (Int) -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val lang = LocalAppLanguage.current
+    val scope = rememberCoroutineScope()
+    val downloadProgress by imageManager.progress.collectAsStateWithLifecycle()
+    val coordPackStatus by coordinateRepository.packStatus.collectAsStateWithLifecycle()
+
+    val safeInitialIndex = (initialPage.coerceIn(1, MadinahMushafPageCatalog.TOTAL_PAGES) - 1)
+    val pagerState = rememberPagerState(
+        initialPage = safeInitialIndex,
+        pageCount = { MadinahMushafPageCatalog.TOTAL_PAGES }
+    )
+
+    var nightInvertEnabled by remember(isNightTheme) { mutableStateOf(isNightTheme) }
+    var showOverflowMenu by remember { mutableStateOf(false) }
+    var showOfflineManagerDialog by remember { mutableStateOf(false) }
+    var showHighlightSettingsDialog by remember { mutableStateOf(false) }
+    var showJumpDialog by remember { mutableStateOf(false) }
+    var zoomScale by remember { mutableFloatStateOf(1f) }
+    var zoomOffset by remember { mutableStateOf(Offset.Zero) }
+    var coordReloadNonce by remember { mutableIntStateOf(0) }
+    var hasEmittedInitialPage by remember(initialPage) { mutableStateOf(false) }
+    var lastAutoSyncedPage by remember(initialPage) { mutableStateOf<Int?>(null) }
+
+    // Interactive Ayah Selection & Contextual Action Menu State (single active selection at a time)
+    var selectedAyah by remember { mutableStateOf<AyahPageRegion?>(null) }
+    var showContextualMenu by remember { mutableStateOf(false) }
+    var currentPageVerses by remember { mutableStateOf<List<QuranVerse>>(emptyList()) }
+
+    // Linguistic Analysis Sheet (I'rab / Sarf / Tafsir) State
+    var activeLinguisticAnalysis by remember { mutableStateOf<AyahLinguisticAnalysis?>(null) }
+    var activeLinguisticTab by remember { mutableStateOf(LinguisticSheetTab.IRAB) }
+
+    // Repeat Ayah Range Dialog State
+    var repeatRangeTarget by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+
+    // Silently upgrade to exact 604-page King Fahd glyph coordinates DB in background when online
+    LaunchedEffect(Unit) {
+        if (!coordinateRepository.hasExactGlyphDb()) {
+            val upgraded = coordinateRepository.ensureExactGlyphDbInBackground()
+            if (upgraded) {
+                coordReloadNonce++
+            }
+        }
+    }
+
+    val zipImportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch { imageManager.importOfflineZipPack(uri) }
+        }
+    }
+
+    val glyphDbImportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                val ok = coordinateRepository.importGlyphDatabaseFromUri(uri)
+                if (ok) {
+                    coordReloadNonce++
+                    onStatusBanner(L10n.pick(lang, "تم تفعيل قاعدة إحداثيات المصحف الدقيقة بنجاح", "Exact glyph coordinates DB activated"))
+                } else {
+                    onStatusBanner(L10n.pick(lang, "الملف غير صالح كقاعدة إحداثيات للمصحف", "Invalid glyph coordinates file"))
+                }
+            }
+        }
+    }
+
+    val linguisticPackImportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                val count = linguisticRepository.importOfflineLinguisticPack(uri)
+                if (count > 0) {
+                    onStatusBanner(
+                        L10n.pick(
+                            lang,
+                            "تم استيراد $count سجل إعراب وصرف موثّق للعمل دون إنترنت",
+                            "Imported $count offline linguistic records"
+                        )
+                    )
+                    activeLinguisticAnalysis?.let { current ->
+                        activeLinguisticAnalysis = linguisticRepository.getAyahLinguisticAnalysis(
+                            surahNumber = current.surahNumber,
+                            ayahNumber = current.ayahNumber,
+                            exactImmutableUthmaniText = current.exactUthmaniAyahText,
+                            cachedTafsirAr = current.tafsirMuyassarAr
+                        )
+                    }
+                } else {
+                    onStatusBanner(L10n.pick(lang, "تعذّر قراءة حزمة الإعراب والصرف (JSON)", "Unable to parse linguistic JSON pack"))
+                }
+            }
+        }
+    }
+
+    // Ensure pagerState never stays on a restored stale page when a specific initialPage is requested
+    LaunchedEffect(safeInitialIndex) {
+        if (!hasEmittedInitialPage && pagerState.currentPage != safeInitialIndex) {
+            runCatching { pagerState.scrollToPage(safeInitialIndex) }
+        }
+    }
+
+    // Automatically turn to the exact Madinah Mushaf page ONLY when activeSyncedPage transitions
+    // to a new page — never fights the user if they manually browse another page while audio plays!
+    LaunchedEffect(activeSyncedPage) {
+        val targetPage = activeSyncedPage?.coerceIn(1, MadinahMushafPageCatalog.TOTAL_PAGES)
+        if (targetPage == null) {
+            lastAutoSyncedPage = null
+            return@LaunchedEffect
+        }
+        if (lastAutoSyncedPage != targetPage) {
+            lastAutoSyncedPage = targetPage
+            val targetIndex = targetPage - 1
+            if (pagerState.currentPage != targetIndex) {
+                runCatching { pagerState.animateScrollToPage(targetIndex) }
+            }
+        }
+    }
+
+    // Imperative Jump-to-Page (e.g., tapping the top "Last Read Page" shortcut icon!)
+    LaunchedEffect(jumpToPageRequest) {
+        val req = jumpToPageRequest ?: return@LaunchedEffect
+        val targetIndex = (req.second.coerceIn(1, MadinahMushafPageCatalog.TOTAL_PAGES) - 1)
+        zoomScale = 1f
+        zoomOffset = Offset.Zero
+        selectedAyah = null
+        showContextualMenu = false
+        if (pagerState.currentPage != targetIndex) {
+            runCatching { pagerState.animateScrollToPage(targetIndex) }
+        }
+    }
+
+    // Whenever live recitation starts or moves from one Ayah to the next, clear any static
+    // selection marker immediately so ONLY the moving recitation highlight tracks the active Ayah!
+    LaunchedEffect(activeRecitedAyah) {
+        if (activeRecitedAyah != null) {
+            selectedAyah = null
+            showContextualMenu = false
+        }
+    }
+
+    LaunchedEffect(audioState.errorMessage) {
+        val err = audioState.errorMessage
+        if (!err.isNullOrBlank()) {
+            val localizedErr = if (err.startsWith("لا ") || err.contains("تعذّر") || err.contains("الإنترنت")) {
+                err
+            } else {
+                L10n.pick(
+                    lang,
+                    "تعذّر تشغيل الصوت دون إنترنت — حمّل صوت السورة للعمل بدون نت",
+                    err
+                )
+            }
+            onStatusBanner(localizedErr)
+        }
+    }
+
+    val currentPageNumber = pagerState.currentPage + 1
+    val currentMeta = remember(currentPageNumber) { MadinahMushafPageCatalog.pageMeta(currentPageNumber) }
+
+    // Clear selection, reset zoom, and report genuine page transitions (strictly independent of coordReloadNonce)
+    LaunchedEffect(currentPageNumber) {
+        zoomScale = 1f
+        zoomOffset = Offset.Zero
+        selectedAyah = null
+        showContextualMenu = false
+        val isUserNav = hasEmittedInitialPage
+        hasEmittedInitialPage = true
+        onPageChanged(currentPageNumber, currentMeta.primarySurahNumber, isUserNav)
+    }
+
+    // Load verses cleanly & prefetch neighbor Mushaf pages/layouts in parallel after page swipe settles
+    LaunchedEffect(pagerState.settledPage, coordReloadNonce) {
+        val settledNum = pagerState.settledPage + 1
+        delay(65L)
+        kotlinx.coroutines.coroutineScope {
+            launch { coordinateRepository.prefetchLayouts(settledNum) }
+            launch { imageManager.prefetchNeighborPages(settledNum) }
+            launch {
+                val verses = loadPageVerses(settledNum)
+                if (pagerState.settledPage + 1 == settledNum) {
+                    currentPageVerses = verses
+                }
+            }
+        }
+    }
+
+    fun resolveVerseFor(surahNumber: Int, ayahNumber: Int): QuranVerse? =
+        currentPageVerses.firstOrNull { it.surahNumber == surahNumber && it.numberInSurah == ayahNumber }
+
+    fun openLinguisticSheet(ayah: AyahPageRegion, tab: LinguisticSheetTab) {
+        val verse = resolveVerseFor(ayah.surahNumber, ayah.ayahNumber)
+        val immutableText = verse?.textUthmani.orEmpty()
+        val tafsir = verse?.tafsirAr.orEmpty()
+        showContextualMenu = false
+        scope.launch {
+            activeLinguisticTab = tab
+            activeLinguisticAnalysis = linguisticRepository.getAyahLinguisticAnalysis(
+                surahNumber = ayah.surahNumber,
+                ayahNumber = ayah.ayahNumber,
+                exactImmutableUthmaniText = immutableText,
+                cachedTafsirAr = tafsir
+            )
+        }
+    }
+
+    fun copyAyahToClipboard(ayah: AyahPageRegion) {
+        val verse = resolveVerseFor(ayah.surahNumber, ayah.ayahNumber)
+        val surah = SurahCatalog.findSurah(ayah.surahNumber)
+        val text = if (!verse?.textUthmani.isNullOrBlank()) {
+            "﴿${verse!!.textUthmani}﴾ [${surah.nameAr}: ${ayah.ayahNumber}]"
+        } else {
+            "سورة ${surah.nameAr} — آية ${ayah.ayahNumber} (صفحة ${ayah.pageNumber})"
+        }
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        cm?.setPrimaryClip(ClipData.newPlainText("Quran Ayah", text))
+        onStatusBanner(L10n.pick(lang, "تم نسخ الآية بنجاح", "Ayah copied to clipboard"))
+        showContextualMenu = false
+        selectedAyah = null
+    }
+
+    fun shareAyahIntent(ayah: AyahPageRegion) {
+        val verse = resolveVerseFor(ayah.surahNumber, ayah.ayahNumber)
+        val surah = SurahCatalog.findSurah(ayah.surahNumber)
+        val shareText = if (!verse?.textUthmani.isNullOrBlank()) {
+            "﴿${verse!!.textUthmani}﴾\n— سورة ${surah.nameAr}، آية ${ayah.ayahNumber} (ص ${ayah.pageNumber})\nعبر تطبيق نور"
+        } else {
+            "سورة ${surah.nameAr} — آية ${ayah.ayahNumber} (ص ${ayah.pageNumber})"
+        }
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, shareText)
+        }
+        runCatching {
+            context.startActivity(Intent.createChooser(intent, L10n.pick(lang, "مشاركة الآية", "Share Ayah")))
+        }
+        showContextualMenu = false
+        selectedAyah = null
+    }
+
+    val fullScreenPaperBg = if (nightInvertEnabled) MushafNightPaper else MushafPaperBg
+    val activeSelected = selectedAyah
+    val menuPlacement = remember(activeSelected) {
+        activeSelected?.let { MushafCoordinateTransform.computeContextualMenuPlacement(it) }
+    }
+    val firstVerseOnPage = currentPageVerses.firstOrNull()
+    val bookmarkSurah = firstVerseOnPage?.surahNumber ?: currentMeta.primarySurahNumber
+    val bookmarkAyah = firstVerseOnPage?.numberInSurah ?: 1
+    val bookmarkText = firstVerseOnPage?.textUthmani.orEmpty()
+    val isCurrentPageBookmarked = currentPageVerses.any { bookmarkedKeys.contains(it.surahNumber to it.numberInSurah) } ||
+        bookmarkedKeys.contains(bookmarkSurah to bookmarkAyah)
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(fullScreenPaperBg)
+            .testTag("madinah_mushaf_image_reader")
+    ) {
+        // Authentic Printed Madinah Mushaf 604-Page Interactive Swipeable Viewer (always full-bleed, never jumps!)
+        HorizontalPager(
+            state = pagerState,
+            beyondViewportPageCount = 1,
+            key = { it },
+            userScrollEnabled = zoomScale <= 1.05f,
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("madinah_mushaf_pager")
+        ) { pageIndex ->
+            val pageNum = pageIndex + 1
+            val meta = remember(pageNum) { MadinahMushafPageCatalog.pageMeta(pageNum) }
+            val isCurrentPage = pagerState.currentPage == pageIndex
+
+            MadinahMushafSinglePageCard(
+                pageNumber = pageNum,
+                juzNumber = meta.juzNumber,
+                surahNameAr = meta.primarySurahNameAr,
+                isRightPage = meta.isRightPage,
+                imageManager = imageManager,
+                coordinateRepository = coordinateRepository,
+                coordReloadNonce = coordReloadNonce,
+                loadPageVerses = loadPageVerses,
+                activeRecitedAyah = activeRecitedAyah,
+                activeWordPosition = activeWordPosition,
+                selectedAyah = if (isCurrentPage) selectedAyah else null,
+                highlightStyle = highlightStyle,
+                nightInvertEnabled = nightInvertEnabled,
+                zoomScale = if (isCurrentPage) zoomScale else 1f,
+                zoomOffset = if (isCurrentPage) zoomOffset else Offset.Zero,
+                onZoomChange = { newScale, newOffset ->
+                    zoomScale = newScale
+                    zoomOffset = newOffset
+                },
+                onSwipeNextPage = {
+                    if (pagerState.currentPage < MadinahMushafPageCatalog.TOTAL_PAGES - 1) {
+                        zoomScale = 1f
+                        zoomOffset = Offset.Zero
+                        scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                    }
+                },
+                onSwipePrevPage = {
+                    if (pagerState.currentPage > 0) {
+                        zoomScale = 1f
+                        zoomOffset = Offset.Zero
+                        scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
+                    }
+                },
+                onSingleTapPage = {
+                    if (showOverflowMenu) {
+                        showOverflowMenu = false
+                    } else if (showContextualMenu || selectedAyah != null) {
+                        showContextualMenu = false
+                        selectedAyah = null
+                    } else {
+                        onToggleOverlay()
+                    }
+                },
+                onAyahLongPressed = { hit ->
+                    selectedAyah = hit
+                    showContextualMenu = true
+                },
+                onSwitchToTextMushaf = onSwitchToTextMushaf
+            )
+        }
+
+        // Floating Long-Press Ayah Contextual Menu (never resizes or shifts the Mushaf page!)
+        if (showContextualMenu && activeSelected != null) {
+            val selectedVerse = resolveVerseFor(activeSelected.surahNumber, activeSelected.ayahNumber)
+            val placeAbove = menuPlacement?.placeAboveAyah ?: true
+            Box(
+                modifier = Modifier
+                    .align(if (placeAbove) Alignment.TopCenter else Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .then(
+                        if (placeAbove) {
+                            Modifier
+                                .statusBarsPadding()
+                                .padding(top = if (isOverlayVisible) 62.dp else 10.dp, start = 8.dp, end = 8.dp)
+                        } else {
+                            Modifier
+                                .navigationBarsPadding()
+                                .padding(bottom = if (isOverlayVisible) 64.dp else 10.dp, start = 8.dp, end = 8.dp)
+                        }
+                    )
+            ) {
+                MushafAyahContextualMenu(
+                    selectedAyah = activeSelected,
+                    ayahTextUthmani = selectedVerse?.textUthmani.orEmpty(),
+                    isBookmarked = bookmarkedKeys.contains(activeSelected.surahNumber to activeSelected.ayahNumber),
+                    placeAboveAyah = placeAbove,
+                    nightMode = nightInvertEnabled,
+                    onReadFromHere = {
+                        showContextualMenu = false
+                        selectedAyah = null
+                        onReadFromAyah(activeSelected.surahNumber, activeSelected.ayahNumber)
+                    },
+                    onOpenTafsir = { openLinguisticSheet(activeSelected, LinguisticSheetTab.TAFSIR) },
+                    onOpenIrab = { openLinguisticSheet(activeSelected, LinguisticSheetTab.IRAB) },
+                    onOpenSarf = { openLinguisticSheet(activeSelected, LinguisticSheetTab.SARF) },
+                    onPlaySingleAyah = {
+                        showContextualMenu = false
+                        selectedAyah = null
+                        onPlaySingleAyah(activeSelected.surahNumber, activeSelected.ayahNumber, activeSelected.pageNumber)
+                    },
+                    onRepeatRange = {
+                        showContextualMenu = false
+                        selectedAyah = null
+                        repeatRangeTarget = activeSelected.surahNumber to activeSelected.ayahNumber
+                    },
+                    onCopyAyah = { copyAyahToClipboard(activeSelected) },
+                    onShareAyah = { shareAyahIntent(activeSelected) },
+                    onToggleBookmark = {
+                        onToggleBookmarkAyah(
+                            activeSelected.surahNumber,
+                            activeSelected.ayahNumber,
+                            selectedVerse?.textUthmani.orEmpty()
+                        )
+                    },
+                    onAddToMemorization = {
+                        showContextualMenu = false
+                        selectedAyah = null
+                        onAddToMemorization(activeSelected.surahNumber, activeSelected.ayahNumber)
+                    },
+                    onOpenInMemorization = {
+                        showContextualMenu = false
+                        selectedAyah = null
+                        onOpenInMemorization(activeSelected.surahNumber, activeSelected.ayahNumber)
+                    },
+                    onDismiss = {
+                        showContextualMenu = false
+                        selectedAyah = null
+                    }
+                )
+            }
+        }
+
+        // Sleek 1-Tap Top Dark Overlay Bar (Quran for Android minimal layout)
+        AnimatedVisibility(
+            visible = isOverlayVisible,
+            enter = fadeIn() + slideInVertically { -it },
+            exit = fadeOut() + slideOutVertically { -it },
+            modifier = Modifier.align(Alignment.TopCenter)
+        ) {
+            Surface(
+                color = MushafOverlayBarBg,
+                shadowElevation = 6.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("mushaf_top_overlay_bar")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            .testTag("quran_reader_back_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = L10n.pick(lang, "رجوع", "Back"),
+                            tint = Color.White
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 6.dp)
+                    ) {
+                        Text(
+                            text = L10n.pick(
+                                lang,
+                                "سورة ${currentMeta.primarySurahNameAr}",
+                                "Surah ${currentMeta.primarySurahNameEn}"
+                            ),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = L10n.pick(
+                                lang,
+                                "صفحة $currentPageNumber، جزء ${currentMeta.juzNumber}",
+                                "Page $currentPageNumber, Juz ${currentMeta.juzNumber}"
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFB8BDC4),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    IconButton(
+                        onClick = {
+                            onToggleBookmarkAyah(bookmarkSurah, bookmarkAyah, bookmarkText)
+                        },
+                        modifier = Modifier
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            .testTag("mushaf_overlay_bookmark_btn")
+                    ) {
+                        Icon(
+                            imageVector = if (isCurrentPageBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                            contentDescription = L10n.pick(lang, "حفظ علامة", "Bookmark Page"),
+                            tint = if (isCurrentPageBookmarked) GoldBright else Color.White
+                        )
+                    }
+
+                    IconButton(
+                        onClick = { onSwitchDisplayMode(QuranDisplayMode.STUDY) },
+                        modifier = Modifier
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            .testTag("mushaf_overlay_tafsir_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Public,
+                            contentDescription = L10n.pick(lang, "التفسير والمعاني", "Tafsir & Translation"),
+                            tint = Color.White
+                        )
+                    }
+
+                    Box {
+                        IconButton(
+                            onClick = { showOverflowMenu = true },
+                            modifier = Modifier
+                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                .testTag("mushaf_overlay_more_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.MoreVert,
+                                contentDescription = L10n.pick(lang, "المزيد", "More Options"),
+                                tint = Color.White
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = showOverflowMenu,
+                            onDismissRequest = { showOverflowMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(L10n.pick(lang, "اختيار القارئ", "Choose Reciter")) },
+                                leadingIcon = { Icon(Icons.Rounded.RecordVoiceOver, contentDescription = null) },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    onOpenReciterPicker()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(L10n.pick(lang, "التفسير والمعاني", "Tafsir & Translation")) },
+                                leadingIcon = { Icon(Icons.Rounded.MenuBook, contentDescription = null) },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    onSwitchDisplayMode(QuranDisplayMode.STUDY)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(L10n.pick(lang, "التحفيظ والتسميع", "Memorization")) },
+                                leadingIcon = { Icon(Icons.Rounded.Psychology, contentDescription = null) },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    onSwitchDisplayMode(QuranDisplayMode.MEMORIZE)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(L10n.pick(lang, "النص العثماني", "Uthmani Text")) },
+                                leadingIcon = { Icon(Icons.Rounded.TextFields, contentDescription = null) },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    onSwitchToTextMushaf()
+                                }
+                            )
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text(L10n.pick(lang, "الانتقال إلى صفحة / جزء", "Jump to Page / Juz")) },
+                                leadingIcon = { Icon(Icons.Rounded.MenuBook, contentDescription = null) },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    showJumpDialog = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        L10n.pick(
+                                            lang,
+                                            "آخر صفحة قرأتها (ص $savedLastReadPage)",
+                                            "Last Read Page (p.$savedLastReadPage)"
+                                        )
+                                    )
+                                },
+                                leadingIcon = { Icon(Icons.Rounded.AutoStories, contentDescription = null) },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    onJumpToLastReadPage()
+                                }
+                            )
+                            if (onOpenSurahIndex != null) {
+                                DropdownMenuItem(
+                                    text = { Text(L10n.pick(lang, "فهرس السور", "Surah Index")) },
+                                    leadingIcon = { Icon(Icons.Rounded.FormatListBulleted, contentDescription = null) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onOpenSurahIndex()
+                                    }
+                                )
+                            }
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text(L10n.pick(lang, "إعدادات التظليل والإحداثيات", "Highlight & Coordinates")) },
+                                leadingIcon = { Icon(Icons.Rounded.Palette, contentDescription = null) },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    showHighlightSettingsDialog = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (nightInvertEnabled) {
+                                            L10n.pick(lang, "الوضع النهاري للمصحف", "Daylight Parchment")
+                                        } else {
+                                            L10n.pick(lang, "الوضع الليلي للمصحف", "Night Mode")
+                                        }
+                                    )
+                                },
+                                leadingIcon = { Icon(Icons.Rounded.DarkMode, contentDescription = null) },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    nightInvertEnabled = !nightInvertEnabled
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (isLiveMicActive) {
+                                            L10n.pick(lang, "إيقاف التتبع الصوتي", "Stop Mic Follow")
+                                        } else {
+                                            L10n.pick(lang, "التتبع الصوتي بالميكروفون", "Live Mic Follow")
+                                        }
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        if (isLiveMicActive) Icons.Rounded.MicOff else Icons.Rounded.Mic,
+                                        contentDescription = null
+                                    )
+                                },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    onToggleLiveMic()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(L10n.pick(lang, "المصحف دون إنترنت (٦٠٤ صفحة)", "Offline 604 Pages")) },
+                                leadingIcon = { Icon(Icons.Rounded.CloudDownload, contentDescription = null) },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    showOfflineManagerDialog = true
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Sleek 1-Tap Bottom Dark Audio Bar (Quran for Android minimal icon row)
+        AnimatedVisibility(
+            visible = isOverlayVisible,
+            enter = fadeIn() + slideInVertically { it },
+            exit = fadeOut() + slideOutVertically { it },
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
+            Surface(
+                color = MushafOverlayBarBg,
+                shadowElevation = 8.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("mushaf_bottom_overlay_bar")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                ) {
+                    if (isLiveMicActive) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(EmeraldDeep.copy(alpha = 0.7f))
+                                .padding(horizontal = 16.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = L10n.pick(lang, "التتبع الصوتي نشط", "Live Mic Follow Active"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = GoldBright
+                            )
+                            TextButton(
+                                onClick = onToggleLiveMic,
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            ) {
+                                Text(L10n.pick(lang, "إيقاف", "Stop"), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+
+                    AnimatedContent(
+                        targetState = audioState.hasActiveSession,
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        label = "mushaf_bottom_audio_bar_mode"
+                    ) { hasActiveAudio ->
+                        if (!hasActiveAudio) {
+                            // Idle state (no Sheikh playing): minimal bar [Play | Reciter Name | Chevron]
+                            val reciterLabel = selectedReciterName.ifBlank {
+                                L10n.pick(lang, "اختر القارئ", "Choose Reciter")
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 54.dp)
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(
+                                    onClick = onToggleAudio,
+                                    modifier = Modifier
+                                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                        .testTag("mushaf_overlay_play_btn")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PlayArrow,
+                                        contentDescription = L10n.pick(lang, "تشغيل التلاوة", "Play Recitation"),
+                                        tint = Color.White
+                                    )
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable(onClick = onOpenReciterPicker)
+                                        .padding(horizontal = 12.dp)
+                                        .testTag("mushaf_overlay_reciter_btn"),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    Text(
+                                        text = reciterLabel,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                IconButton(
+                                    onClick = onOpenReciterPicker,
+                                    modifier = Modifier
+                                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                        .testTag("mushaf_overlay_collapse_btn")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                                        contentDescription = L10n.pick(lang, "قائمة القرّاء", "Reciters List"),
+                                        tint = Color.White
+                                    )
+                                }
+                            }
+                        } else {
+                            // Active audio session: full 7-icon compact audio transport bar in standard LTR media order
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 54.dp)
+                                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceEvenly
+                                ) {
+                                    IconButton(
+                                        onClick = onStopAudio,
+                                        modifier = Modifier
+                                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                            .testTag("mushaf_overlay_stop_btn")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Stop,
+                                            contentDescription = L10n.pick(lang, "إيقاف التلاوة", "Stop"),
+                                            tint = Color.White
+                                        )
+                                    }
+
+                                    IconButton(
+                                        onClick = onPreviousAudio,
+                                        modifier = Modifier
+                                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                            .testTag("mushaf_overlay_prev_btn")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.FastRewind,
+                                            contentDescription = L10n.pick(lang, "الآية السابقة", "Previous"),
+                                            tint = Color.White
+                                        )
+                                    }
+
+                                    IconButton(
+                                        onClick = onToggleAudio,
+                                        modifier = Modifier
+                                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                            .testTag("mushaf_overlay_play_btn")
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isAudioPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                            contentDescription = L10n.pick(lang, "تشغيل / إيقاف مؤقت", "Play or Pause"),
+                                            tint = Color.White
+                                        )
+                                    }
+
+                                    IconButton(
+                                        onClick = onNextAudio,
+                                        modifier = Modifier
+                                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                            .testTag("mushaf_overlay_next_btn")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.FastForward,
+                                            contentDescription = L10n.pick(lang, "الآية التالية", "Next"),
+                                            tint = Color.White
+                                        )
+                                    }
+
+                                    IconButton(
+                                        onClick = onCycleRepeat,
+                                        modifier = Modifier
+                                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                            .testTag("mushaf_overlay_repeat_btn")
+                                    ) {
+                                        Icon(
+                                            imageVector = if (audioState.repeatMode == AudioRepeatMode.REPEAT_ONE) {
+                                                Icons.Rounded.RepeatOne
+                                            } else {
+                                                Icons.Rounded.Repeat
+                                            },
+                                            contentDescription = L10n.pick(lang, "تكرار", "Repeat"),
+                                            tint = if (audioState.repeatMode != AudioRepeatMode.OFF) GoldBright else Color.White
+                                        )
+                                    }
+
+                                    var showSpeedMenu by remember { mutableStateOf(false) }
+                                    Box {
+                                        IconButton(
+                                            onClick = { showSpeedMenu = true },
+                                            modifier = Modifier
+                                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                                .testTag("mushaf_overlay_speed_btn")
+                                        ) {
+                                            val speedActive = kotlin.math.abs(audioState.playbackSpeed - 1.0f) > 0.05f
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Speed,
+                                                    contentDescription = L10n.pick(lang, "سرعة التلاوة", "Playback Speed"),
+                                                    tint = if (speedActive) GoldBright else Color.White,
+                                                    modifier = Modifier.size(if (speedActive) 18.dp else 24.dp)
+                                                )
+                                                if (speedActive) {
+                                                    Text(
+                                                        text = com.example.audio.QuranAudioPlayer.formatSpeedLabel(audioState.playbackSpeed),
+                                                        color = GoldBright,
+                                                        fontSize = 9.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        lineHeight = 10.sp
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        DropdownMenu(
+                                            expanded = showSpeedMenu,
+                                            onDismissRequest = { showSpeedMenu = false }
+                                        ) {
+                                            com.example.audio.QuranAudioPlayer.SUPPORTED_PLAYBACK_SPEEDS.forEach { spd ->
+                                                val isCurr = kotlin.math.abs(audioState.playbackSpeed - spd) < 0.03f
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(
+                                                            text = com.example.audio.QuranAudioPlayer.formatSpeedLabel(spd) +
+                                                                if (kotlin.math.abs(spd - 1.0f) < 0.03f) "  (${L10n.pick(lang, "عادي", "Normal")})" else "",
+                                                            fontWeight = if (isCurr) FontWeight.ExtraBold else FontWeight.Medium,
+                                                            color = if (isCurr) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        showSpeedMenu = false
+                                                        onSelectSpeed(spd)
+                                                    },
+                                                    modifier = Modifier.testTag("mushaf_speed_opt_${spd}")
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    IconButton(
+                                        onClick = onOpenReciterPicker,
+                                        modifier = Modifier
+                                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                            .testTag("mushaf_overlay_settings_btn")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Settings,
+                                            contentDescription = L10n.pick(lang, "اختيار القارئ والإعدادات", "Reciter & Settings"),
+                                            tint = Color.White
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Structured RTL Linguistic Analysis Sheet (I'rab, Sarf, Tafsir)
+    activeLinguisticAnalysis?.let { analysis ->
+        AyahLinguisticAnalysisSheet(
+            analysis = analysis,
+            initialTab = activeLinguisticTab,
+            onImportLinguisticPack = {
+                linguisticPackImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+            },
+            onPlayAyah = {
+                onPlaySingleAyah(analysis.surahNumber, analysis.ayahNumber, currentPageNumber)
+            },
+            onDismiss = { activeLinguisticAnalysis = null }
+        )
+    }
+
+    // Repeat Ayah Range Dialog
+    repeatRangeTarget?.let { (sNum, fromAyah) ->
+        MushafRepeatRangeDialog(
+            surahNumber = sNum,
+            initialFromAyah = fromAyah,
+            onConfirmRange = { f, t ->
+                repeatRangeTarget = null
+                onRepeatAyahRange(sNum, f, t)
+            },
+            onDismiss = { repeatRangeTarget = null }
+        )
+    }
+
+    // Highlight Style & Exact Glyph DB Coordinate Manager Dialog
+    if (showHighlightSettingsDialog) {
+        var dialogPageLayout by remember(currentPageNumber, coordReloadNonce) {
+            mutableStateOf<MushafPageLayout?>(null)
+        }
+        LaunchedEffect(currentPageNumber, coordReloadNonce) {
+            dialogPageLayout = coordinateRepository.getPageLayout(currentPageNumber)
+        }
+        MushafHighlightSettingsDialog(
+            style = highlightStyle,
+            coordStatus = coordPackStatus,
+            currentPagePrecisionAr = dialogPageLayout?.precision?.labelAr ?: "جارٍ التحميل...",
+            currentPagePrecisionEn = dialogPageLayout?.precision?.labelEn ?: "Loading...",
+            onUpdateStyle = onUpdateHighlightStyle,
+            onDownloadGlyphDb = {
+                scope.launch {
+                    val ok = coordinateRepository.downloadExactGlyphDatabase()
+                    if (ok) coordReloadNonce++
+                }
+            },
+            onImportGlyphDb = {
+                glyphDbImportLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
+            },
+            onDismiss = { showHighlightSettingsDialog = false }
+        )
+    }
+
+    // Jump to Page / Juz Dialog
+    if (showJumpDialog) {
+        var pageInput by remember { mutableStateOf(currentPageNumber.toString()) }
+        var juzInput by remember { mutableStateOf(currentMeta.juzNumber.toString()) }
+        AlertDialog(
+            onDismissRequest = { showJumpDialog = false },
+            title = { Text(L10n.pick(lang, "الانتقال السريع في مصحف المدينة", "Jump in Madinah Mushaf")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = pageInput,
+                        onValueChange = { pageInput = it.filter(Char::isDigit).take(3) },
+                        label = { Text(L10n.pick(lang, "رقم الصفحة (1 - 604)", "Page Number (1 - 604)")) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("mushaf_jump_page_input")
+                    )
+                    OutlinedTextField(
+                        value = juzInput,
+                        onValueChange = { juzInput = it.filter(Char::isDigit).take(2) },
+                        label = { Text(L10n.pick(lang, "أو رقم الجزء (1 - 30)", "Or Juz Number (1 - 30)")) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                val j = juzInput.toIntOrNull()?.coerceIn(1, 30) ?: 1
+                                val startP = MadinahMushafPageCatalog.pagesForJuz(j).first
+                                scope.launch { pagerState.animateScrollToPage(startP - 1) }
+                                showJumpDialog = false
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text(L10n.pick(lang, "انتقال للجزء", "Go to Juz")) }
+                        Button(
+                            onClick = {
+                                val p = pageInput.toIntOrNull()?.coerceIn(1, 604) ?: 1
+                                scope.launch { pagerState.animateScrollToPage(p - 1) }
+                                showJumpDialog = false
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text(L10n.pick(lang, "انتقال للصفحة", "Go to Page")) }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showJumpDialog = false }) { Text(L10n.pick(lang, "إغلاق", "Close")) }
+            }
+        )
+    }
+
+    // Offline Mushaf Pages & Surah Audio Download Manager
+    if (showOfflineManagerDialog) {
+        val currentSurahNum = currentMeta.primarySurahNumber
+        MushafOfflinePackDialog(
+            progress = downloadProgress,
+            currentSurahNumber = currentSurahNum,
+            currentSurahNameAr = currentMeta.primarySurahNameAr,
+            currentJuz = currentMeta.juzNumber,
+            isCurrentSurahAudioCached = isSurahAudioCachedOffline(currentSurahNum),
+            isDownloadingCurrentSurahAudio = isDownloadingSurahAudio(currentSurahNum),
+            onDownloadCurrentSurah = {
+                val range = MadinahMushafPageCatalog.pagesForSurah(currentSurahNum)
+                scope.launch {
+                    imageManager.downloadPagesRange(
+                        range = range,
+                        labelAr = "سورة ${currentMeta.primarySurahNameAr}",
+                        labelEn = "Surah ${currentMeta.primarySurahNameEn}"
+                    )
+                }
+            },
+            onDownloadCurrentSurahAudio = {
+                onDownloadSurahAudio(currentSurahNum)
+            },
+            onDownloadCurrentJuz = {
+                val range = MadinahMushafPageCatalog.pagesForJuz(currentMeta.juzNumber)
+                scope.launch {
+                    imageManager.downloadPagesRange(
+                        range = range,
+                        labelAr = "الجزء ${currentMeta.juzNumber}",
+                        labelEn = "Juz ${currentMeta.juzNumber}"
+                    )
+                }
+            },
+            onDownloadFull604 = {
+                scope.launch {
+                    imageManager.downloadPagesRange(
+                        range = 1..MadinahMushafPageCatalog.TOTAL_PAGES,
+                        labelAr = "مصحف المدينة الكامل (٦٠٤ صفحة)",
+                        labelEn = "Full Madinah Mushaf (604 pages)"
+                    )
+                }
+            },
+            onImportLocalZip = {
+                zipImportLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
+            },
+            onClearCache = {
+                scope.launch { imageManager.clearOfflinePagesCache() }
+            },
+            onDismiss = { showOfflineManagerDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun MadinahMushafSinglePageCard(
+    pageNumber: Int,
+    juzNumber: Int,
+    surahNameAr: String,
+    isRightPage: Boolean,
+    imageManager: MushafPageImageManager,
+    coordinateRepository: MushafCoordinateRepository,
+    coordReloadNonce: Int,
+    loadPageVerses: suspend (Int) -> List<QuranVerse>,
+    activeRecitedAyah: Pair<Int, Int>?,
+    activeWordPosition: Int?,
+    selectedAyah: AyahPageRegion?,
+    highlightStyle: MushafHighlightStyle,
+    nightInvertEnabled: Boolean,
+    zoomScale: Float,
+    zoomOffset: Offset,
+    onZoomChange: (Float, Offset) -> Unit,
+    onSwipeNextPage: () -> Unit,
+    onSwipePrevPage: () -> Unit,
+    onSingleTapPage: () -> Unit,
+    onAyahLongPressed: (AyahPageRegion) -> Unit,
+    onSwitchToTextMushaf: () -> Unit
+) {
+    val lang = LocalAppLanguage.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val haptics = LocalHapticFeedback.current
+    var reloadNonce by remember(pageNumber) { mutableIntStateOf(0) }
+    var loadResult by remember(pageNumber, reloadNonce) {
+        mutableStateOf<MushafPageLoadResult?>(
+            if (reloadNonce == 0) imageManager.getCachedPageImmediate(pageNumber) else null
+        )
+    }
+    var pageLayout by remember(pageNumber, coordReloadNonce) {
+        val initialReady = loadResult as? MushafPageLoadResult.Ready
+        val immediateLayout = coordinateRepository.getCachedLayoutImmediate(
+            pageNumber = pageNumber,
+            actualImageWidth = initialReady?.originalWidth ?: 0,
+            actualImageHeight = initialReady?.originalHeight ?: 0
+        )
+        mutableStateOf(immediateLayout)
+    }
+    var containerSize by remember { mutableStateOf(IntSize.Zero) }
+
+    val readyImage = loadResult as? MushafPageLoadResult.Ready
+    val validReadyBitmap = readyImage?.bitmap?.takeIf { !it.isRecycled }
+    val actualOriginalWidth = readyImage?.originalWidth ?: 0
+    val actualOriginalHeight = readyImage?.originalHeight ?: 0
+
+    LaunchedEffect(pageNumber, reloadNonce) {
+        val existingReady = loadResult as? MushafPageLoadResult.Ready
+        if (reloadNonce == 0 && existingReady != null && !existingReady.bitmap.isRecycled) {
+            return@LaunchedEffect
+        }
+        loadResult = try {
+            imageManager.loadPageBitmap(pageNumber)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            MushafPageLoadResult.Unavailable(
+                pageNumber = pageNumber,
+                reasonAr = "تعذّر تحميل صفحة المصحف $pageNumber، يمكنك إعادة المحاولة.",
+                reasonEn = "Unable to load Mushaf page $pageNumber. Please retry."
+            )
+        }
+    }
+
+    LaunchedEffect(pageNumber, coordReloadNonce, actualOriginalWidth, actualOriginalHeight, validReadyBitmap) {
+        if (loadResult == null && imageManager.isPageCachedOffline(pageNumber)) return@LaunchedEffect
+        try {
+            val cachedImmediate = coordinateRepository.getCachedLayoutImmediate(
+                pageNumber = pageNumber,
+                actualImageWidth = actualOriginalWidth,
+                actualImageHeight = actualOriginalHeight
+            )
+            if (cachedImmediate != null &&
+                cachedImmediate.precision == com.example.data.quran.CoordinatePrecision.EXACT_GLYPH_DB &&
+                (actualOriginalWidth == 0 || cachedImmediate.imageWidth == actualOriginalWidth)
+            ) {
+                pageLayout = cachedImmediate
+                return@LaunchedEffect
+            }
+            val verses = if (coordinateRepository.hasExactGlyphDb()) emptyList() else loadPageVerses(pageNumber)
+            pageLayout = coordinateRepository.getPageLayout(
+                pageNumber = pageNumber,
+                fallbackVerses = verses,
+                actualImageWidth = actualOriginalWidth,
+                actualImageHeight = actualOriginalHeight,
+                loadedBitmap = if (pageNumber <= 2) validReadyBitmap?.takeIf { !it.isRecycled } else null
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            // Keep previously resolved layout safely without crashing reader
+        }
+    }
+
+    val latestZoomScale by rememberUpdatedState(zoomScale)
+    val latestZoomOffset by rememberUpdatedState(zoomOffset)
+    val latestContainerSize by rememberUpdatedState(containerSize)
+    val latestLayout by rememberUpdatedState(pageLayout)
+    val latestLoadResult by rememberUpdatedState(loadResult)
+    val latestOnSingleTap by rememberUpdatedState(onSingleTapPage)
+    val latestOnLongPress by rememberUpdatedState(onAyahLongPressed)
+    val latestOnZoomChange by rememberUpdatedState(onZoomChange)
+    val latestOnSwipeNext by rememberUpdatedState(onSwipeNextPage)
+    val latestOnSwipePrev by rememberUpdatedState(onSwipePrevPage)
+
+    fun resolveHitAt(offset: Offset): AyahPageRegion? {
+        val layout = latestLayout ?: return null
+        if (!layout.hasVerifiedCoordinates) return null
+        val cSize = latestContainerSize
+        if (cSize.width <= 0 || cSize.height <= 0) return null
+        val ready = latestLoadResult as? MushafPageLoadResult.Ready
+        val safeBitmap = ready?.bitmap?.takeIf { !it.isRecycled }
+        val imgW = (safeBitmap?.width ?: layout.imageWidth).toFloat()
+        val imgH = (safeBitmap?.height ?: layout.imageHeight).toFloat()
+
+        val normalized = MushafCoordinateTransform.screenPointToNormalizedPage(
+            tapX = offset.x,
+            tapY = offset.y,
+            containerWidth = cSize.width.toFloat(),
+            containerHeight = cSize.height.toFloat(),
+            imageWidth = imgW,
+            imageHeight = imgH,
+            zoomScale = latestZoomScale,
+            zoomOffsetX = latestZoomOffset.x,
+            zoomOffsetY = latestZoomOffset.y
+        ) ?: return null
+
+        return MushafCoordinateTransform.hitTestAyah(layout, normalized.first, normalized.second)
+    }
+
+    val paperBg = if (nightInvertEnabled) MushafNightPaper else MushafPaperBg
+    val statusInk = if (nightInvertEnabled) GoldBright else EmeraldDeep
+    val runningMetaInk = if (nightInvertEnabled) Color(0xFFB5C7BF) else Color(0xFF6B5D4A)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(paperBg)
+            .testTag("mushaf_interactive_page_$pageNumber")
+    ) {
+        // Authentic subtle Mushaf book-spine edge shadow
+        val spineGradient = remember(nightInvertEnabled, isRightPage) {
+            val darkEdge = if (nightInvertEnabled) Color(0x36062018) else Color(0x283D3428)
+            val midEdge = if (nightInvertEnabled) Color(0x18062018) else Color(0x0E3D3428)
+            if (isRightPage) {
+                Brush.horizontalGradient(listOf(darkEdge, midEdge, Color.Transparent))
+            } else {
+                Brush.horizontalGradient(listOf(Color.Transparent, midEdge, darkEdge))
+            }
+        }
+        Box(
+            modifier = Modifier
+                .align(if (isRightPage) Alignment.CenterStart else Alignment.CenterEnd)
+                .fillMaxHeight()
+                .width(12.dp)
+                .background(spineGradient)
+        )
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Subtle traditional running header (Surah name & Juz) with safe status bar spacing
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { latestOnSingleTap() }
+                    )
+                    .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "سورة $surahNameAr",
+                    fontFamily = AmiriFontFamily,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = runningMetaInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "الجزء $juzNumber",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = runningMetaInk
+                )
+            }
+
+            // Interactive Page Canvas (Image + Seamless Connected Highlight Overlay)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .onSizeChanged { containerSize = it }
+                    .pointerInput(pageNumber) {
+                        detectTapGestures(
+                            onTap = { latestOnSingleTap() },
+                            onLongPress = { pressOffset ->
+                                val hit = resolveHitAt(pressOffset)
+                                if (hit != null) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    latestOnLongPress(hit)
+                                }
+                            }
+                        )
+                    }
+                    .pointerInput(pageNumber, isRtl) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            var edgeOverscrollX = 0f
+                            var flippedThisGesture = false
+                            do {
+                                val event = awaitPointerEvent()
+                                val pressedCount = event.changes.count { it.pressed }
+                                val isMultiTouch = pressedCount >= 2
+                                val isZoomedPan = pressedCount == 1 && latestZoomScale > 1.02f
+
+                                if (isMultiTouch || isZoomedPan) {
+                                    val zoomChange = if (isMultiTouch) event.calculateZoom() else 1f
+                                    val panChange = event.calculatePan()
+                                    val nextScale = (latestZoomScale * zoomChange).coerceIn(1f, 2.8f)
+                                    val cSize = latestContainerSize
+                                    val maxPanX = ((cSize.width * (nextScale - 1f)) * 0.5f).coerceAtLeast(0f)
+                                    val maxPanY = ((cSize.height * (nextScale - 1f)) * 0.5f).coerceAtLeast(0f)
+                                    val rawNextX = latestZoomOffset.x + panChange.x
+                                    val clampedX = rawNextX.coerceIn(-maxPanX, maxPanX)
+                                    val clampedY = (latestZoomOffset.y + panChange.y).coerceIn(-maxPanY, maxPanY)
+                                    val nextOffset = if (nextScale > 1.02f) {
+                                        Offset(clampedX, clampedY)
+                                    } else {
+                                        Offset.Zero
+                                    }
+
+                                    if (!isMultiTouch && !flippedThisGesture && nextScale > 1.02f &&
+                                        kotlin.math.abs(panChange.x) > kotlin.math.abs(panChange.y)
+                                    ) {
+                                        val overflowX = rawNextX - clampedX
+                                        if (kotlin.math.abs(overflowX) > 0.5f) {
+                                            edgeOverscrollX += overflowX
+                                            val thresholdPx = (cSize.width * 0.14f).coerceIn(85f, 160f)
+                                            if (kotlin.math.abs(edgeOverscrollX) >= thresholdPx) {
+                                                flippedThisGesture = true
+                                                val goNext = if (isRtl) edgeOverscrollX > 0f else edgeOverscrollX < 0f
+                                                if (goNext) latestOnSwipeNext() else latestOnSwipePrev()
+                                            }
+                                        } else {
+                                            edgeOverscrollX = 0f
+                                        }
+                                    }
+
+                                    if (!flippedThisGesture && (nextScale != latestZoomScale || nextOffset != latestZoomOffset)) {
+                                        latestOnZoomChange(nextScale, nextOffset)
+                                    }
+                                    if (isMultiTouch || panChange != Offset.Zero) {
+                                        event.changes.forEach { change ->
+                                            if (change.pressed) change.consume()
+                                        }
+                                    }
+                                }
+                            } while (event.changes.any { it.pressed })
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                when (val result = loadResult) {
+                    null -> {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator(color = GoldPrimary)
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                text = L10n.pick(lang, "جارٍ تحميل صفحة المصحف $pageNumber...", "Loading Madinah Mushaf page $pageNumber..."),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = statusInk
+                            )
+                        }
+                    }
+
+                    is MushafPageLoadResult.Ready -> {
+                        val safeBitmap = result.bitmap.takeIf { !it.isRecycled }
+                        if (safeBitmap == null) {
+                            LaunchedEffect(pageNumber) { reloadNonce++ }
+                            CircularProgressIndicator(color = GoldPrimary)
+                        } else {
+                            val imageBitmap = result.imageBitmap
+                            val sharedTransform = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer(
+                                    scaleX = zoomScale,
+                                    scaleY = zoomScale,
+                                    translationX = zoomOffset.x,
+                                    translationY = zoomOffset.y
+                                )
+
+                            // Layer 1: Authentic printed Madinah Mushaf page image tinted with eye-comfort parchment
+                            Image(
+                                bitmap = imageBitmap,
+                                contentDescription = "Madinah Mushaf Page $pageNumber — Surah $surahNameAr",
+                                contentScale = ContentScale.Fit,
+                                colorFilter = if (nightInvertEnabled) MushafNightColorFilter else MushafWarmPaperColorFilter,
+                                modifier = sharedTransform
+                            )
+
+                            // Layer 2: Crisp Ayah highlight overlay aligned cleanly to words & end-of-Ayah medallion
+                            MushafAyahHighlightOverlay(
+                                layout = pageLayout,
+                                imageWidth = safeBitmap.width,
+                                imageHeight = safeBitmap.height,
+                                activeRecitedAyah = activeRecitedAyah,
+                                activeWordPosition = activeWordPosition,
+                                selectedAyah = selectedAyah,
+                                highlightStyle = highlightStyle,
+                                nightMode = nightInvertEnabled,
+                                modifier = sharedTransform
+                            )
+
+                            if (zoomScale > 1.05f) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(8.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(EmeraldDeep.copy(alpha = 0.85f))
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Rounded.ZoomIn, contentDescription = null, tint = GoldBright, modifier = Modifier.size(14.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("${(zoomScale * 100).toInt()}%", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    is MushafPageLoadResult.Unavailable -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(18.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.MenuBook,
+                                contentDescription = null,
+                                tint = GoldPrimary,
+                                modifier = Modifier.size(44.dp)
+                            )
+                            Text(
+                                text = L10n.pick(lang, result.reasonAr, result.reasonEn),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (nightInvertEnabled) Color(0xFFD6E6DF) else IvoryInk,
+                                textAlign = TextAlign.Center
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = { reloadNonce++ },
+                                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary, contentColor = Color.White)
+                                ) {
+                                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(L10n.pick(lang, "إعادة التحميل", "Retry"))
+                                }
+                                OutlinedButton(onClick = onSwitchToTextMushaf) {
+                                    Text(L10n.pick(lang, "النص العثماني", "Uthmani Text"))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Centered page number footer with safe navigation bar padding
+            Text(
+                text = pageNumber.toString(),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
+                color = runningMetaInk,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { latestOnSingleTap() }
+                    )
+                    .padding(top = 2.dp, bottom = 8.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun MushafOfflinePackDialog(
+    progress: MushafDownloadProgress,
+    currentSurahNumber: Int,
+    currentSurahNameAr: String,
+    currentJuz: Int,
+    isCurrentSurahAudioCached: Boolean = false,
+    isDownloadingCurrentSurahAudio: Boolean = false,
+    onDownloadCurrentSurah: () -> Unit,
+    onDownloadCurrentSurahAudio: () -> Unit = {},
+    onDownloadCurrentJuz: () -> Unit,
+    onDownloadFull604: () -> Unit,
+    onImportLocalZip: () -> Unit,
+    onClearCache: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val lang = LocalAppLanguage.current
+    val pct = (progress.cachedPagesCount.toFloat() / progress.totalPages.coerceAtLeast(1)).coerceIn(0f, 1f)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(L10n.pick(lang, "مدير مصحف المدينة دون إنترنت (٦٠٤ صفحة)", "Offline Madinah Mushaf Manager (604 Pages)"))
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = L10n.pick(
+                        lang,
+                        "الصفحات المحفوظة محلياً: ${progress.cachedPagesCount} / ${progress.totalPages} (${String.format("%.1f", progress.storageSizeMb)} م.ب)",
+                        "Cached offline: ${progress.cachedPagesCount} / ${progress.totalPages} pages (${String.format("%.1f", progress.storageSizeMb)} MB)"
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                LinearProgressIndicator(progress = { pct }, modifier = Modifier.fillMaxWidth(), color = GoldPrimary)
+
+                if (progress.isDownloading) {
+                    Text(
+                        text = L10n.pick(
+                            lang,
+                            "${progress.statusAr} (${progress.batchCompleted}/${progress.batchTotal})",
+                            "${progress.statusEn} (${progress.batchCompleted}/${progress.batchTotal})"
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = GoldPrimary
+                    )
+                } else if (progress.statusAr.isNotBlank()) {
+                    Text(
+                        text = L10n.pick(lang, progress.statusAr, progress.statusEn),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = SemanticSuccess
+                    )
+                }
+                if (progress.errorAr.isNotBlank()) {
+                    Text(
+                        text = L10n.pick(lang, progress.errorAr, progress.errorEn),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
+                Button(
+                    onClick = onDownloadCurrentSurah,
+                    enabled = !progress.isDownloading,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(L10n.pick(lang, "تحميل صفحات سورة $currentSurahNameAr ($currentSurahNumber)", "Download Surah $currentSurahNumber Pages"))
+                }
+                OutlinedButton(
+                    onClick = onDownloadCurrentSurahAudio,
+                    enabled = !isCurrentSurahAudioCached && !isDownloadingCurrentSurahAudio,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("mushaf_download_surah_audio_btn")
+                ) {
+                    Icon(
+                        imageVector = if (isCurrentSurahAudioCached) {
+                            Icons.Rounded.Verified
+                        } else {
+                            Icons.Rounded.CloudDownload
+                        },
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        when {
+                            isCurrentSurahAudioCached -> L10n.pick(
+                                lang,
+                                "صوت سورة $currentSurahNameAr محفوظ دون إنترنت ✓",
+                                "Surah $currentSurahNumber Audio Saved Offline ✓"
+                            )
+                            isDownloadingCurrentSurahAudio -> L10n.pick(
+                                lang,
+                                "جارٍ تحميل صوت سورة $currentSurahNameAr...",
+                                "Downloading Surah $currentSurahNumber Audio..."
+                            )
+                            else -> L10n.pick(
+                                lang,
+                                "تحميل صوت سورة $currentSurahNameAr دون إنترنت",
+                                "Download Surah $currentSurahNumber Audio Offline"
+                            )
+                        }
+                    )
+                }
+                OutlinedButton(
+                    onClick = onDownloadCurrentJuz,
+                    enabled = !progress.isDownloading,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(L10n.pick(lang, "تحميل صفحات الجزء $currentJuz بالكامل", "Download Full Juz $currentJuz"))
+                }
+                OutlinedButton(
+                    onClick = onDownloadFull604,
+                    enabled = !progress.isDownloading,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(L10n.pick(lang, "تحميل المصحف الكامل (٦٠٤ صفحة)", "Download All 604 Pages"))
+                }
+                OutlinedButton(
+                    onClick = onImportLocalZip,
+                    enabled = !progress.isDownloading,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.FolderZip, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(L10n.pick(lang, "استيراد حزمة ZIP محلية (بدون إنترنت)", "Import Local ZIP Pack (Offline)"))
+                }
+                if (progress.cachedPagesCount > 0 && !progress.isDownloading) {
+                    TextButton(onClick = onClearCache, modifier = Modifier.align(Alignment.End)) {
+                        Text(L10n.pick(lang, "مسح ذاكرة الصور المؤقتة", "Clear Cached Pages"))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(L10n.pick(lang, "إغلاق", "Close")) }
+        }
+    )
+}
