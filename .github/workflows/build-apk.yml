@@ -2,7 +2,8 @@ name: Build Noor Android APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches:
+      - '**'
   workflow_dispatch:
 
 permissions:
@@ -11,6 +12,8 @@ permissions:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -70,8 +73,8 @@ jobs:
 EOF
           fi
 
-          SHA1_HEX="$(keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android | sed -nE 's/.*SHA-?1:[[:space:]]*//p' | head -n1 | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
-          if [ -f app/google-services.json ] && grep -qi "$SHA1_HEX" app/google-services.json; then
+          SHA1_HEX="$(keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android | awk -F'SHA-?1:[[:space:]]*' 'NF>1 && !found {gsub(/[:[:space:]]/, "", $2); print tolower($2); found=1}')"
+          if [ -f app/google-services.json ] && [ -n "$SHA1_HEX" ] && grep -qi "$SHA1_HEX" app/google-services.json; then
             SHA_MATCH="YES"
           else
             SHA_MATCH="NO"
@@ -109,6 +112,7 @@ EOF
           path: Noor.apk
 
       - name: Publish Direct APK Download in Releases
+        id: publish_release
         continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
@@ -116,5 +120,18 @@ EOF
           name: "NOOR - نور (Android APK)"
           body: "ملف تثبيت تطبيق نور للأندرويد جاهز للتحميل المباشر (اضغط على ملف Noor.apk بالأسفل)."
           files: Noor.apk
+          make_latest: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Explain Release Permission if Publishing Failed
+        if: steps.publish_release.outcome == 'failure'
+        shell: bash
+        run: |
+          echo "::warning::Noor.apk was built and uploaded to Actions Artifacts (Noor-APK), but GitHub blocked creating the Release. Enable Settings -> Actions -> General -> Workflow permissions -> Read and write permissions."
+          {
+            echo "### ⚠️ تم بناء Noor.apk بنجاح، لكن نشره في Releases مرفوض من إعدادات المستودع"
+            echo "- يمكنك تحميل ملف APK الآن مباشرة من قسم **Artifacts** بالأسفل باسم **Noor-APK**."
+            echo "- ولتفعيل التحميل من **Releases** تلقائياً: افتح في المستودع **Settings → Actions → General → Workflow permissions** واختر **Read and write permissions** ثم أعد تشغيل البناء."
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1
