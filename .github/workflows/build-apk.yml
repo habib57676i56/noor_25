@@ -65,12 +65,11 @@ jobs:
           else
             GS_SRC="MISSING"
             mkdir -p app/src/main/res/values
-            cat << 'EOF' > app/src/main/res/values/ci_fallback_web_client.xml
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="default_web_client_id" translatable="false"></string>
-</resources>
-EOF
+            printf '%s\n' \
+              '<?xml version="1.0" encoding="utf-8"?>' \
+              '<resources>' \
+              '    <string name="default_web_client_id" translatable="false"></string>' \
+              '</resources>' > app/src/main/res/values/ci_fallback_web_client.xml
           fi
 
           SHA1_HEX="$(keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android | awk -F'SHA-?1:[[:space:]]*' 'NF>1 && !found {gsub(/[:[:space:]]/, "", $2); print tolower($2); found=1}')"
