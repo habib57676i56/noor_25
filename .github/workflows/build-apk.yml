@@ -61,6 +61,13 @@ jobs:
             GS_SRC="repo(app/google-services.json)"
           else
             GS_SRC="MISSING"
+            mkdir -p app/src/main/res/values
+            cat << 'EOF' > app/src/main/res/values/ci_fallback_web_client.xml
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="default_web_client_id" translatable="false"></string>
+</resources>
+EOF
           fi
 
           SHA1_HEX="$(keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android | sed -nE 's/.*SHA-?1:[[:space:]]*//p' | head -n1 | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
