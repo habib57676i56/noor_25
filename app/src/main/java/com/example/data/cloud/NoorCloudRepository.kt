@@ -39,7 +39,14 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class NoorCloudRepository(private val appContext: Context) {
 
-    private val databaseId: String = appContext.getString(R.string.firestore_database_id)
+    private val databaseId: String = runCatching {
+        appContext.getString(R.string.firestore_database_id)
+    }.getOrDefault("(default)")
+
+    private fun isFirebaseReady(): Boolean = runCatching {
+        com.google.firebase.FirebaseApp.getApps(appContext).isNotEmpty()
+    }.getOrDefault(false)
+
     private val db: FirebaseFirestore by lazy {
         FirebaseFirestore.getInstance(databaseId).apply {
             runCatching {
@@ -54,6 +61,12 @@ class NoorCloudRepository(private val appContext: Context) {
         }
     }
     private val auth: FirebaseAuth by lazy { FirebaseAuth.getInstance() }
+
+    private fun dbOrNull(): FirebaseFirestore? =
+        if (!isFirebaseReady()) null else runCatching { db }.getOrNull()
+
+    private fun authOrNull(): FirebaseAuth? =
+        if (!isFirebaseReady()) null else runCatching { auth }.getOrNull()
 
     // 1M-User Scalability Controllers
     private val analyticsBatcher = CloudScaleManager.AnalyticsWriteBatcher()
@@ -159,11 +172,7 @@ class NoorCloudRepository(private val appContext: Context) {
     @Volatile
     private var lastProfileSyncSignature: String = ""
 
-    private fun currentUserOrNull(): FirebaseUser? = try {
-        FirebaseAuth.getInstance().currentUser
-    } catch (_: IllegalStateException) {
-        null
-    }
+    private fun currentUserOrNull(): FirebaseUser? = FirebaseAuthHelper.currentUserOrNull()
 
     private fun todayDateKey(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
@@ -180,10 +189,15 @@ class NoorCloudRepository(private val appContext: Context) {
     private fun <T> cacheFirstTtlQueryFlow(
         cacheKey: String,
         ttlMs: Long,
-        queryProvider: () -> Query,
+        queryProvider: (FirebaseFirestore) -> Query,
         mapper: (List<DocumentSnapshot>) -> List<T>
     ): Flow<List<T>> = flow {
-        val query = queryProvider()
+        val firestore = dbOrNull()
+        if (firestore == null) {
+            emit(emptyList())
+            return@flow
+        }
+        val query = queryProvider(firestore)
         var hasCachedData = false
         val cachedDocs = runCatching { query.get(Source.CACHE).await().documents }.getOrNull()
         if (!cachedDocs.isNullOrEmpty()) {
@@ -381,7 +395,12 @@ class NoorCloudRepository(private val appContext: Context) {
     }
 
     fun observeCurrentUserProfile(uid: String): Flow<UserAccountDoc?> = flow {
-        val docRef = db.collection("users").document(uid)
+        val firestore = dbOrNull()
+        if (firestore == null) {
+            emit(null)
+            return@flow
+        }
+        val docRef = firestore.collection("users").document(uid)
         val cached = runCatching { docRef.get(Source.CACHE).await().toObject(UserAccountDoc::class.java) }.getOrNull()
         if (cached != null) emit(cached)
         while (true) {
@@ -397,7 +416,12 @@ class NoorCloudRepository(private val appContext: Context) {
      * WebSocket listeners on `admins/{uid}` for non-admin users).
      */
     fun observeMyAdminRecord(uid: String): Flow<AdminRoleDoc?> = flow {
-        val docRef = db.collection("admins").document(uid)
+        val firestore = dbOrNull()
+        if (firestore == null) {
+            emit(null)
+            return@flow
+        }
+        val docRef = firestore.collection("admins").document(uid)
         val cached = runCatching { docRef.get(Source.CACHE).await().toObject(AdminRoleDoc::class.java) }.getOrNull()
         if (cached != null) emit(cached)
         val server = runCatching { docRef.get(Source.SERVER).await().toObject(AdminRoleDoc::class.java) }.getOrNull()
@@ -450,7 +474,12 @@ class NoorCloudRepository(private val appContext: Context) {
         localConfigUpdates,
         flow {
             val persisted = readPersistedGlobalGateConfig()
-            val docRef = db.collection("app_config").document("global")
+            val firestore = dbOrNull()
+            if (firestore == null) {
+                emit(persisted ?: GlobalAppConfigDoc())
+                return@flow
+            }
+            val docRef = firestore.collection("app_config").document("global")
             val cached = runCatching { docRef.get(Source.CACHE).await().toObject(GlobalAppConfigDoc::class.java) }.getOrNull()
             val initial = cached ?: persisted
             if (initial != null) emit(initial)
@@ -474,7 +503,8 @@ class NoorCloudRepository(private val appContext: Context) {
      * so updated apps and locked/maintenance states take effect instantaneously.
      */
     suspend fun fetchGlobalAppConfigFromServer(): GlobalAppConfigDoc? = try {
-        val snap = db.collection("app_config").document("global")
+        val firestore = dbOrNull() ?: return null
+        val snap = firestore.collection("app_config").document("global")
             .get(com.google.firebase.firestore.Source.SERVER)
             .await()
         snap.toObject(GlobalAppConfigDoc::class.java)?.also { fetched ->
@@ -485,7 +515,8 @@ class NoorCloudRepository(private val appContext: Context) {
     }
 
     suspend fun saveGlobalAppConfig(config: GlobalAppConfigDoc): Result<Unit> {
-        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not authenticated"))
+        val firestore = dbOrNull() ?: return Result.failure(IllegalStateException("Firebase not configured"))
+        val uid = currentUserOrNull()?.uid ?: return Result.failure(IllegalStateException("Not authenticated"))
         return try {
             val normalizedMinVer = AppVersionGate.normalizeVersionString(config.minSupportedVersion)
                 .ifBlank { NoorPlatformConstants.APP_VERSION_NAME }
@@ -580,8 +611,8 @@ class NoorCloudRepository(private val appContext: Context) {
     fun observeActiveAnnouncements(): Flow<List<AppAnnouncementDoc>> = cacheFirstTtlQueryFlow(
         cacheKey = "announcements_active",
         ttlMs = CloudScaleManager.TTL_ANNOUNCEMENTS_MS,
-        queryProvider = {
-            db.collection("announcements")
+        queryProvider = { firestore ->
+            firestore.collection("announcements")
                 .whereEqualTo("active", true)
                 .limit(30)
         },
@@ -592,7 +623,13 @@ class NoorCloudRepository(private val appContext: Context) {
     )
 
     fun observeAllAnnouncementsAdmin(): Flow<List<AppAnnouncementDoc>> = callbackFlow {
-        val reg = db.collection("announcements")
+        val firestore = dbOrNull()
+        if (firestore == null) {
+            trySend(emptyList())
+            awaitClose { }
+            return@callbackFlow
+        }
+        val reg = firestore.collection("announcements")
             .orderBy("createdAt", Query.Direction.DESCENDING)
             .limit(50)
             .addSnapshotListener { snap, error ->
@@ -615,7 +652,7 @@ class NoorCloudRepository(private val appContext: Context) {
         active: Boolean,
         scheduledAtMillis: Long = 0L
     ): Result<String> {
-        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not authenticated"))
+        val uid = currentUserOrNull()?.uid ?: return Result.failure(IllegalStateException("Not authenticated"))
         val docId = id?.takeIf { it.isNotBlank() } ?: "ann_${UUID.randomUUID().toString().take(10)}"
         return try {
             val payload = mapOf(
@@ -656,8 +693,8 @@ class NoorCloudRepository(private val appContext: Context) {
     fun observePublishedCmsContent(): Flow<List<CmsContentDoc>> = cacheFirstTtlQueryFlow(
         cacheKey = "cms_published",
         ttlMs = CloudScaleManager.TTL_CMS_CONTENT_MS,
-        queryProvider = {
-            db.collection("cms_content")
+        queryProvider = { firestore ->
+            firestore.collection("cms_content")
                 .whereEqualTo("status", CmsWorkflowStatus.PUBLISHED.key)
                 .limit(200)
         },
@@ -665,7 +702,13 @@ class NoorCloudRepository(private val appContext: Context) {
     )
 
     fun observeAllCmsContentAdmin(): Flow<List<CmsContentDoc>> = callbackFlow {
-        val reg = db.collection("cms_content")
+        val firestore = dbOrNull()
+        if (firestore == null) {
+            trySend(emptyList())
+            awaitClose { }
+            return@callbackFlow
+        }
+        val reg = firestore.collection("cms_content")
             .orderBy("updatedAt", Query.Direction.DESCENDING)
             .limit(250)
             .addSnapshotListener { snap, error ->
@@ -679,7 +722,13 @@ class NoorCloudRepository(private val appContext: Context) {
     }
 
     fun observeCmsRevisionsAdmin(contentId: String): Flow<List<CmsRevisionDoc>> = callbackFlow {
-        val reg = db.collection("cms_revisions")
+        val firestore = dbOrNull()
+        if (firestore == null) {
+            trySend(emptyList())
+            awaitClose { }
+            return@callbackFlow
+        }
+        val reg = firestore.collection("cms_revisions")
             .whereEqualTo("contentId", contentId)
             .limit(50)
             .addSnapshotListener { snap, error ->
@@ -700,7 +749,7 @@ class NoorCloudRepository(private val appContext: Context) {
         item: CmsContentDoc,
         changeSummary: String
     ): Result<String> {
-        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not authenticated"))
+        val uid = currentUserOrNull()?.uid ?: return Result.failure(IllegalStateException("Not authenticated"))
         val docId = item.id.ifBlank { "cms_${UUID.randomUUID().toString().take(10)}" }
         val nextVersion = if (item.id.isBlank()) 1 else (item.version + 1).coerceAtLeast(1)
         return try {
@@ -767,7 +816,13 @@ class NoorCloudRepository(private val appContext: Context) {
     // -------------------------------------------------------------------------
 
     fun observeAllUsersAdmin(): Flow<List<UserAccountDoc>> = callbackFlow {
-        val reg = db.collection("users")
+        val firestore = dbOrNull()
+        if (firestore == null) {
+            trySend(emptyList())
+            awaitClose { }
+            return@callbackFlow
+        }
+        val reg = firestore.collection("users")
             .limit(200)
             .addSnapshotListener { snap, error ->
                 if (error != null) {
@@ -852,7 +907,7 @@ class NoorCloudRepository(private val appContext: Context) {
         targetEmail: String,
         verifiedBadgeLabel: String = ""
     ): Result<Unit> {
-        val actorUid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not authenticated"))
+        val actorUid = currentUserOrNull()?.uid ?: return Result.failure(IllegalStateException("Not authenticated"))
         if (targetEmail.equals(NoorPlatformConstants.PRIMARY_OWNER_EMAIL, ignoreCase = true) &&
             (role != AdminRole.SUPER_ADMIN.key || status != "ACTIVE")
         ) {
@@ -977,7 +1032,13 @@ class NoorCloudRepository(private val appContext: Context) {
     }
 
     fun observeMySupportTickets(uid: String): Flow<List<SupportTicketDoc>> = callbackFlow {
-        val reg = db.collection("support_tickets")
+        val firestore = dbOrNull()
+        if (firestore == null) {
+            trySend(emptyList())
+            awaitClose { }
+            return@callbackFlow
+        }
+        val reg = firestore.collection("support_tickets")
             .whereEqualTo("userId", uid)
             .limit(40)
             .addSnapshotListener { snap, error ->
@@ -995,7 +1056,13 @@ class NoorCloudRepository(private val appContext: Context) {
     }
 
     fun observeAllSupportTicketsAdmin(): Flow<List<SupportTicketDoc>> = callbackFlow {
-        val reg = db.collection("support_tickets")
+        val firestore = dbOrNull()
+        if (firestore == null) {
+            trySend(emptyList())
+            awaitClose { }
+            return@callbackFlow
+        }
+        val reg = firestore.collection("support_tickets")
             .limit(100)
             .addSnapshotListener { snap, error ->
                 if (error != null) {
@@ -1012,7 +1079,8 @@ class NoorCloudRepository(private val appContext: Context) {
     }
 
     suspend fun replyToSupportTicket(ticketId: String, status: String, reply: String): Result<Unit> = try {
-        db.collection("support_tickets").document(ticketId).update(
+        val firestore = dbOrNull() ?: return Result.failure(IllegalStateException("Firebase not configured"))
+        firestore.collection("support_tickets").document(ticketId).update(
             mapOf(
                 "status" to status,
                 "adminReply" to reply.trim().take(4000),
@@ -1027,7 +1095,13 @@ class NoorCloudRepository(private val appContext: Context) {
     }
 
     fun observeUserReportsAdmin(): Flow<List<UserReportDoc>> = callbackFlow {
-        val reg = db.collection("user_reports")
+        val firestore = dbOrNull()
+        if (firestore == null) {
+            trySend(emptyList())
+            awaitClose { }
+            return@callbackFlow
+        }
+        val reg = firestore.collection("user_reports")
             .limit(100)
             .addSnapshotListener { snap, error ->
                 if (error != null) {
@@ -1109,7 +1183,13 @@ class NoorCloudRepository(private val appContext: Context) {
     }
 
     fun observeAuditLogsAdmin(): Flow<List<AuditLogDoc>> = callbackFlow {
-        val reg = db.collection("audit_logs")
+        val firestore = dbOrNull()
+        if (firestore == null) {
+            trySend(emptyList())
+            awaitClose { }
+            return@callbackFlow
+        }
+        val reg = firestore.collection("audit_logs")
             .orderBy("createdAt", Query.Direction.DESCENDING)
             .limit(100)
             .addSnapshotListener { snap, error ->
@@ -1202,7 +1282,13 @@ class NoorCloudRepository(private val appContext: Context) {
      * and aggregates them cleanly into unified per-day totals for Admin KPI charts.
      */
     fun observeAnalyticsDailyAdmin(): Flow<List<DailyAnalyticsDoc>> = callbackFlow {
-        val reg = db.collection("analytics_daily")
+        val firestore = dbOrNull()
+        if (firestore == null) {
+            trySend(emptyList())
+            awaitClose { }
+            return@callbackFlow
+        }
+        val reg = firestore.collection("analytics_daily")
             .orderBy("dateKey", Query.Direction.DESCENDING)
             .limit(CloudScaleManager.ANALYTICS_SHARD_COUNT * 30L)
             .addSnapshotListener { snap, error ->
@@ -1225,8 +1311,8 @@ class NoorCloudRepository(private val appContext: Context) {
     fun observeEnabledAdCards(): Flow<List<AdCardDoc>> = cacheFirstTtlQueryFlow(
         cacheKey = "ad_cards_enabled",
         ttlMs = CloudScaleManager.TTL_AD_CARDS_MS,
-        queryProvider = {
-            db.collection("ad_cards")
+        queryProvider = { firestore ->
+            firestore.collection("ad_cards")
                 .whereEqualTo("enabled", true)
                 .limit(30)
         },
@@ -1237,7 +1323,13 @@ class NoorCloudRepository(private val appContext: Context) {
     )
 
     fun observeAllAdCardsAdmin(): Flow<List<AdCardDoc>> = callbackFlow {
-        val reg = db.collection("ad_cards")
+        val firestore = dbOrNull()
+        if (firestore == null) {
+            trySend(emptyList())
+            awaitClose { }
+            return@callbackFlow
+        }
+        val reg = firestore.collection("ad_cards")
             .limit(60)
             .addSnapshotListener { snap, error ->
                 if (error != null) {
@@ -1346,8 +1438,8 @@ class NoorCloudRepository(private val appContext: Context) {
     fun observeBroadcastAndGroupMessages(): Flow<List<AdminMessageDoc>> = cacheFirstTtlQueryFlow(
         cacheKey = "admin_messages_broadcast",
         ttlMs = CloudScaleManager.TTL_BROADCAST_MESSAGES_MS,
-        queryProvider = {
-            db.collection("admin_messages")
+        queryProvider = { firestore ->
+            firestore.collection("admin_messages")
                 .whereIn("targetType", listOf("ALL", "GROUP"))
                 .limit(60)
         },
@@ -1362,8 +1454,8 @@ class NoorCloudRepository(private val appContext: Context) {
     fun observeDirectMessagesForUser(uid: String): Flow<List<AdminMessageDoc>> = cacheFirstTtlQueryFlow(
         cacheKey = "admin_messages_direct_$uid",
         ttlMs = CloudScaleManager.TTL_DIRECT_MESSAGES_MS,
-        queryProvider = {
-            db.collection("admin_messages")
+        queryProvider = { firestore ->
+            firestore.collection("admin_messages")
                 .whereEqualTo("targetUserUid", uid)
                 .limit(60)
         },
@@ -1376,7 +1468,13 @@ class NoorCloudRepository(private val appContext: Context) {
     )
 
     fun observeAllAdminMessagesAdmin(): Flow<List<AdminMessageDoc>> = callbackFlow {
-        val reg = db.collection("admin_messages")
+        val firestore = dbOrNull()
+        if (firestore == null) {
+            trySend(emptyList())
+            awaitClose { }
+            return@callbackFlow
+        }
+        val reg = firestore.collection("admin_messages")
             .limit(100)
             .addSnapshotListener { snap, error ->
                 if (error != null) {
@@ -1487,8 +1585,8 @@ class NoorCloudRepository(private val appContext: Context) {
     fun observeCustomReciters(): Flow<List<CustomReciterDoc>> = cacheFirstTtlQueryFlow(
         cacheKey = "custom_reciters_active",
         ttlMs = CloudScaleManager.TTL_CUSTOM_RECITERS_MS,
-        queryProvider = {
-            db.collection("custom_reciters")
+        queryProvider = { firestore ->
+            firestore.collection("custom_reciters")
                 .whereEqualTo("active", true)
                 .limit(100)
         },
@@ -1547,13 +1645,14 @@ class NoorCloudRepository(private val appContext: Context) {
 
     fun observeActiveCompetitions(): Flow<List<CompetitionDoc>> {
         val cloudFlow: Flow<List<CompetitionDoc>> = callbackFlow {
-            if (currentUserOrNull() == null) {
+            val firestore = dbOrNull()
+            if (firestore == null || currentUserOrNull() == null) {
                 trySend(emptyList())
                 awaitClose { }
                 return@callbackFlow
             }
             // Share the exact unfiltered query path with Admin so Firestore cache & live snapshots match 1:1
-            val reg = db.collection("competitions")
+            val reg = firestore.collection("competitions")
                 .limit(80)
                 .addSnapshotListener { snap, error ->
                     if (error != null) {
@@ -1598,7 +1697,13 @@ class NoorCloudRepository(private val appContext: Context) {
 
     fun observeAllCompetitionsAdmin(): Flow<List<CompetitionDoc>> {
         val cloudFlow: Flow<List<CompetitionDoc>> = callbackFlow {
-            val reg = db.collection("competitions")
+            val firestore = dbOrNull()
+            if (firestore == null) {
+                trySend(emptyList())
+                awaitClose { }
+                return@callbackFlow
+            }
+            val reg = firestore.collection("competitions")
                 .limit(80)
                 .addSnapshotListener { snap, error ->
                     if (error != null) {
@@ -1775,12 +1880,13 @@ class NoorCloudRepository(private val appContext: Context) {
     }
 
     fun observeCompetitionLeaderboard(limitCount: Long = 100): Flow<List<CompetitionEntryDoc>> = callbackFlow {
-        if (currentUserOrNull() == null) {
+        val firestore = dbOrNull()
+        if (firestore == null || currentUserOrNull() == null) {
             trySend(emptyList())
             close()
             return@callbackFlow
         }
-        val reg = db.collection("competition_entries")
+        val reg = firestore.collection("competition_entries")
             .limit(limitCount)
             .addSnapshotListener { snap, error ->
                 if (error != null) {
@@ -1804,12 +1910,13 @@ class NoorCloudRepository(private val appContext: Context) {
     }
 
     fun observeMyCompetitionEntries(uid: String): Flow<List<CompetitionEntryDoc>> = callbackFlow {
-        if (uid.isBlank() || currentUserOrNull() == null) {
+        val firestore = dbOrNull()
+        if (firestore == null || uid.isBlank() || currentUserOrNull() == null) {
             trySend(emptyList())
             close()
             return@callbackFlow
         }
-        val reg = db.collection("competition_entries")
+        val reg = firestore.collection("competition_entries")
             .whereEqualTo("userId", uid)
             .limit(60)
             .addSnapshotListener { snap, error ->
@@ -1827,7 +1934,13 @@ class NoorCloudRepository(private val appContext: Context) {
     }
 
     fun observeAllCompetitionEntriesAdmin(): Flow<List<CompetitionEntryDoc>> = callbackFlow {
-        val reg = db.collection("competition_entries")
+        val firestore = dbOrNull()
+        if (firestore == null) {
+            trySend(emptyList())
+            awaitClose { }
+            return@callbackFlow
+        }
+        val reg = firestore.collection("competition_entries")
             .limit(200)
             .addSnapshotListener { snap, error ->
                 if (error != null) {
@@ -1935,12 +2048,13 @@ class NoorCloudRepository(private val appContext: Context) {
 
     fun observeSharedKhatmRoom(inviteCodeRaw: String): Flow<SharedKhatmRoomDoc?> = callbackFlow {
         val code = SharedKhatmRoomDoc.normalizeInviteCode(inviteCodeRaw)
-        if (code.length < 4 || currentUserOrNull() == null) {
+        val firestore = dbOrNull()
+        if (firestore == null || code.length < 4 || currentUserOrNull() == null) {
             trySend(null)
             close()
             return@callbackFlow
         }
-        val reg = db.collection("khatm_rooms").document(code)
+        val reg = firestore.collection("khatm_rooms").document(code)
             .addSnapshotListener { snap, error ->
                 if (error != null) {
                     FirestoreErrorHandler.handleFirestoreError(error, OperationType.GET, "khatm_rooms/$code")
@@ -1954,12 +2068,13 @@ class NoorCloudRepository(private val appContext: Context) {
     }
 
     fun observeMyCreatedKhatmRooms(uid: String): Flow<List<SharedKhatmRoomDoc>> = callbackFlow {
-        if (uid.isBlank() || currentUserOrNull() == null) {
+        val firestore = dbOrNull()
+        if (firestore == null || uid.isBlank() || currentUserOrNull() == null) {
             trySend(emptyList())
             close()
             return@callbackFlow
         }
-        val reg = db.collection("khatm_rooms")
+        val reg = firestore.collection("khatm_rooms")
             .whereEqualTo("creatorUid", uid)
             .limit(20)
             .addSnapshotListener { snap, error ->

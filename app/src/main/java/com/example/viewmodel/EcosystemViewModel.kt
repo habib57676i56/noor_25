@@ -1751,7 +1751,7 @@ class EcosystemViewModel(application: Application) : AndroidViewModel(applicatio
             total = grade.totalQuestions
         )
         // 2. Submit to Firestore so it appears live in Super Admin & Honor Roll
-        val user = FirebaseAuth.getInstance().currentUser
+        val user = FirebaseAuthHelper.currentUserOrNull()
         if (user == null) {
             _competitionSubmitStatus.value = "LOCAL_ONLY"
             return@launch

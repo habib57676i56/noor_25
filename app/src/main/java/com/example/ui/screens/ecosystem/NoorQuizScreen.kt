@@ -120,7 +120,7 @@ fun NoorQuizScreen(
     // Pre-start Registration Dialog
     var pendingRegistration by remember { mutableStateOf<CompetitionTemplate?>(null) }
 
-    val authUser = FirebaseAuth.getInstance().currentUser
+    val authUser = com.example.data.cloud.FirebaseAuthHelper.currentUserOrNull()
     val prefillName = defaultContestantName.ifBlank { authUser?.displayName.orEmpty() }
     val prefillEmail = authUser?.email.orEmpty()
     val prefillCity = defaultCity

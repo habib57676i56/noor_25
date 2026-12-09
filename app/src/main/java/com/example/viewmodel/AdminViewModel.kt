@@ -493,7 +493,7 @@ class AdminViewModel(application: Application) : AndroidViewModel(application) {
             _adminFeedback.value = "Security lock active. Retry in ${sec}s."
             return false
         }
-        val currentEmail = FirebaseAuth.getInstance().currentUser?.email ?: ""
+        val currentEmail = FirebaseAuthHelper.currentUserOrNull()?.email ?: ""
         return if (enteredEmail.trim().equals(currentEmail, ignoreCase = true) && currentEmail.isNotBlank()) {
             rateLimiter.recordSuccess()
             _isPrivilegedUnlocked.value = true
@@ -522,7 +522,7 @@ class AdminViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun executeEmergencyOwnerRecovery() = viewModelScope.launch {
-        val user = FirebaseAuth.getInstance().currentUser
+        val user = FirebaseAuthHelper.currentUserOrNull()
         if (!FirebaseAuthHelper.isBootstrappedOwner(user)) {
             _adminFeedback.value = "Emergency recovery is strictly restricted to the verified primary Owner account."
             return@launch
@@ -781,7 +781,7 @@ class AdminViewModel(application: Application) : AndroidViewModel(application) {
                 displayOrder = normalized.displayOrder,
                 impressionsCount = normalized.impressionsCount,
                 clicksCount = normalized.clicksCount,
-                createdBy = FirebaseAuth.getInstance().currentUser?.uid ?: "super_admin"
+                createdBy = FirebaseAuthHelper.currentUserOrNull()?.uid ?: "super_admin"
             )
         )
         val cloudRes = cloudRepo.upsertAdCard(normalized)
@@ -830,7 +830,7 @@ class AdminViewModel(application: Application) : AndroidViewModel(application) {
             return@launch
         }
         val msgId = message.id.ifBlank { "msg_${UUID.randomUUID().toString().take(10)}" }
-        val user = FirebaseAuth.getInstance().currentUser
+        val user = FirebaseAuthHelper.currentUserOrNull()
         val normalized = message.copy(
             id = msgId,
             titleAr = message.titleAr.ifBlank { message.titleEn }.trim().take(200),
@@ -937,7 +937,7 @@ class AdminViewModel(application: Application) : AndroidViewModel(application) {
             _adminFeedback.value = "صلاحية غير كافية لإضافة القراء."
             return@launch
         }
-        val email = FirebaseAuth.getInstance().currentUser?.email.orEmpty()
+        val email = FirebaseAuthHelper.currentUserOrNull()?.email.orEmpty()
         val localResult = customReciterRepo.addCustomReciterFromPhone(
             nameAr = nameAr,
             nameEn = nameEn,

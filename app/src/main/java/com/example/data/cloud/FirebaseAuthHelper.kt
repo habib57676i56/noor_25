@@ -118,6 +118,12 @@ object FirebaseAuthHelper {
             user.isEmailVerified
     }
 
+    fun currentUserOrNull(): FirebaseUser? = try {
+        FirebaseAuth.getInstance().currentUser
+    } catch (_: Exception) {
+        null
+    }
+
     private fun resolveDefaultWebClientId(context: Context): String? =
         runCatching { context.getString(R.string.default_web_client_id) }
             .getOrNull()

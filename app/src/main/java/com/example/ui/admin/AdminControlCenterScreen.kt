@@ -338,7 +338,7 @@ fun AdminControlCenterScreen(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = FirebaseAuth.getInstance().currentUser?.email ?: "",
+                                            text = com.example.data.cloud.FirebaseAuthHelper.currentUserOrNull()?.email ?: "",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = AdminPalette.TextSecondary,
                                             maxLines = 1,
